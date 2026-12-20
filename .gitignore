@@ -1,0 +1,15 @@
+# Binaries and build output
+/bin/
+/equivmvcc
+
+# Local test/runtime artifacts
+*.log
+*.pid
+.DS_Store
+/tmp/
+/repro*.json
+/repro*.sql
+
+# Local planning docs
+Plan.md
+Suggestions.md
