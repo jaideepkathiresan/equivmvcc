@@ -9,7 +9,3 @@
 /tmp/
 /repro*.json
 /repro*.sql
-
-# Local planning docs
-Plan.md
-Suggestions.md
