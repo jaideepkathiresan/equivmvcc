@@ -33,7 +33,7 @@ Over a bounded set of transaction templates and schedules, this is a falsifier: 
 - Compares both normalized per-statement results and final logical state through a pre-to-post DDL projection.
 - For `REPEATABLE READ` and `SERIALIZABLE` with `k` committed transactions, tests all `k+1` placements of the atomic DDL.
 - For `READ COMMITTED`, even a plain `SELECT` holds `ACCESS SHARE` until `COMMIT`, which blocks `ALTER TABLE`'s `ACCESS EXCLUSIVE` lock. You cannot drop an atomic DDL into the middle of an open transaction. Instead, `equivmvcc` replays the same DML interleaving (keeping lock-wait edges so `EvalPlanQual` and `BEFORE UPDATE` double-firing match) and splits read-only straddling prefixes across pre- and post-DDL snapshots.
-- For crash tests, it stops Postgres with `pg_ctl stop -m immediate` (`synchronous_commit = on`, `full_page_writes = on`) and restarts it. In-flight commits that hit socket EOF during the kill are marked uncertain rather than failing durability.
+- For crash tests, it stops Postgres with `pg_ctl stop -m immediate` (`synchronous_commit = on`, `full_page_writes = on`, `fsync = off` by default) and restarts it. This models process crash recovery with an intact OS page cache, not power loss. In-flight commits that hit socket EOF during the kill are marked uncertain rather than failing durability.
 
 ## Bugs it targets
 
