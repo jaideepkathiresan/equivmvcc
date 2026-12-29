@@ -207,11 +207,8 @@ func (c *Cluster) forceKillFromPIDFile(pidPath string) {
 	if err != nil {
 		return
 	}
-	lines := strings.Split(string(data), "\n")
-	if len(lines) == 0 {
-		return
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(lines[0]))
+	first, _, _ := strings.Cut(string(data), "\n")
+	pid, err := strconv.Atoi(strings.TrimSpace(first))
 	if err != nil || pid <= 0 {
 		return
 	}

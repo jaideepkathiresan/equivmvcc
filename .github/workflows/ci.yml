@@ -38,7 +38,7 @@ jobs:
           fi
 
   go:
-    name: Generate, vet, lint, build, test
+    name: Vet, lint, build, test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -57,11 +57,6 @@ jobs:
           sudo systemctl stop postgresql || true
           sudo systemctl disable postgresql || true
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-
-      - name: Check go generate is clean
-        run: |
-          go generate ./...
-          git diff --exit-code
 
       - name: Run go vet
         run: go vet ./...

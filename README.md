@@ -2,23 +2,25 @@
 
 Finds race conditions and crash bugs in online PostgreSQL schema migrations.
 
-Work in progress. `main` currently has the Go module and local PostgreSQL cluster manager (`internal/pg`). The schedule runner, lock-wait observer, spec loader, equivalence oracle, and dual-cluster harness are in progress; the shrinker, repro emitter, and CLI are not started yet.
+Work in progress. `main` currently has the Go module, local PostgreSQL cluster manager (`internal/pg`), schedule IR (`internal/sched`), lock-aware runner (`internal/runner`), and spec loader (`internal/spec`). The equivalence oracle, dual-cluster harness, shrinker, and repro emitter are in progress locally; the CLI is not started yet.
 
 ## The problem
 
 Online migrations avoid long `ACCESS EXCLUSIVE` locks by splitting a schema change into steps: add a column, attach a trigger, backfill in chunks, switch over, then clean up. Static linters catch unsafe DDL syntax and schema differs check final columns. Neither catches a race between a running backfill, live traffic, and a crash halfway through.
 
 ```sql
+-- Setup: expand step already added nullable orders.status
+
 -- T1 (concurrent app write)
 BEGIN;
 UPDATE orders SET status = 'shipped' WHERE id = 42;
 COMMIT;
 
--- M (backfill chunk reading a stale snapshot or missing a guard)
+-- M (backfill chunk missing `AND status IS NULL`)
 UPDATE orders SET status = 'pending' WHERE id >= 1 AND id < 100;
 ```
 
-With an atomic `ALTER TABLE ... DEFAULT 'pending'`, row 42 ends up as `'shipped'` or `'pending'` depending on which ran first. With an online migration, both transactions can commit cleanly and still lose T1's update.
+With an atomic `UPDATE orders SET status = 'pending' WHERE status IS NULL` inside the switchover step, row 42 ends up as `'shipped'` or `'pending'` depending on order, without overwriting a concurrent update after it commits. With an unguarded online backfill, both transactions commit cleanly and T1's update is silently lost.
 
 ## What `equivmvcc` does
 
@@ -46,12 +48,12 @@ Over a bounded set of transaction templates and schedules, this is a falsifier: 
 
 ## Open problems and design notes
 
-- `READ COMMITTED` write transactions that straddle a DDL switchover are still undecided. For now they are flagged explicitly (`INCONCLUSIVE_STRADDLE_WRITE`) instead of guessing.
+- `READ COMMITTED` write transactions that straddle a DDL switchover are still undecided. The planned oracle (`internal/oracle`, not yet on `main`) flags them explicitly as `INCONCLUSIVE_STRADDLE_WRITE` rather than guessing.
 - Local APFS benchmark for `pg_ctl stop -m immediate` + restart (50 cycles each, `synchronous_commit = on`, `full_page_writes = on`, benchmark code not pushed to `main` yet): `fsync=off` averaged `349ms` (p95 `359ms`) vs `fsync=on` at `435ms` (p95 `445ms`), an `~86ms`/trial gap. Defaulting to `fsync=off` with an opt-in `--fsync=on` flag.
 - Written in Go (`pgx/v5`) over Unix sockets. Same stack as `pgroll`, and goroutines map cleanly to Postgres backend connections.
 
 ## Requirements
 
-- Go 1.22+
+- Go 1.27.1+
 - Local PostgreSQL binaries (`initdb`, `pg_ctl`, `pg_isready`, `psql`)
 - macOS or Linux, no kernel modules or VMs

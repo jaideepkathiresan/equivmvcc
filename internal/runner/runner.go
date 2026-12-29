@@ -233,12 +233,8 @@ func Run(ctx context.Context, cluster *pg.Cluster, s sched.Schedule, opts Option
 					w.pending = nil
 					if out.err != nil {
 						out.res.ErrMsg = out.err.Error()
-						if out.res.Op == sched.OpCommit {
-							out.res.CommandTag = "COMMIT_UNCERTAIN"
-						} else {
-							out.res.CommandTag = "ABORTED_BY_CRASH"
-						}
-					} else if out.res.SQLSTATE == "57P01" || out.res.SQLSTATE == "57P02" || out.res.SQLSTATE == "57P03" {
+					}
+					if out.err != nil || out.res.SQLSTATE == "57P01" || out.res.SQLSTATE == "57P02" || out.res.SQLSTATE == "57P03" {
 						if out.res.Op == sched.OpCommit {
 							out.res.CommandTag = "COMMIT_UNCERTAIN"
 						} else {

@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -241,7 +242,7 @@ func TestRunnerErrorsAndAbort(t *testing.T) {
 		if err := cluster.ResetTestDB(ctx, pg.DefaultTemplateDB, pg.DefaultTestDB); err != nil {
 			t.Fatalf("ResetTestDB: %v", err)
 		}
-		runCtx, runCancel := context.WithTimeout(ctx, 150*time.Millisecond)
+		runCtx, runCancel := context.WithTimeout(ctx, 250*time.Millisecond)
 		defer runCancel()
 
 		s := sched.Schedule{
@@ -250,15 +251,17 @@ func TestRunnerErrorsAndAbort(t *testing.T) {
 			Sessions:     []string{"T1", "T2"},
 			Steps: []sched.Step{
 				{ID: 1, Session: "T1", Op: sched.OpBegin, TxnGroup: 1},
-				{ID: 2, Session: "T1", Op: sched.OpStmt, TxnGroup: 1, SQL: "SELECT pg_sleep(1)"},
+				{ID: 2, Session: "T1", Op: sched.OpStmt, TxnGroup: 1, SQL: "UPDATE items SET val = 99 WHERE id = 1"},
 				{ID: 3, Session: "T2", Op: sched.OpBegin, TxnGroup: 2},
-				{ID: 4, Session: "T2", Op: sched.OpStmt, TxnGroup: 2, SQL: "SELECT 1", Mode: sched.ModeWaitBlocked, WaitTarget: "T1"},
-				{ID: 5, Session: "T2", Op: sched.OpCommit, TxnGroup: 2},
+				{ID: 4, Session: "T2", Op: sched.OpStmt, TxnGroup: 2, SQL: "UPDATE items SET val = 42 WHERE id = 1", Mode: sched.ModeWaitBlocked, WaitTarget: "T1"},
+				{ID: 5, Session: "T1", Op: sched.OpStmt, TxnGroup: 1, SQL: "SELECT pg_sleep(1)"},
 				{ID: 6, Session: "T1", Op: sched.OpCommit, TxnGroup: 1},
+				{ID: 7, Session: "T2", Op: sched.OpCommit, TxnGroup: 2},
 			},
 		}
-		if _, err := Run(runCtx, cluster, s, Options{WaitTimeout: time.Second}); err == nil {
-			t.Fatalf("expected context deadline error, got nil")
+		_, err := Run(runCtx, cluster, s, Options{WaitTimeout: time.Second})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
 		}
 	})
 }
