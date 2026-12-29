@@ -122,7 +122,7 @@ func TestCloneDataDirAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cloned Connect: %v", err)
 	}
-	defer conn.Close(ctx)
+	defer func() { _ = conn.Close(ctx) }()
 
 	var val int
 	if err := conn.QueryRow(ctx, "SELECT val FROM items WHERE id = 1").Scan(&val); err != nil {

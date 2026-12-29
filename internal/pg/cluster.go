@@ -269,7 +269,7 @@ func (c *Cluster) SeedTemplate(ctx context.Context, templateDB, seedSQL string) 
 	if err != nil {
 		return err
 	}
-	defer admin.Close(ctx)
+	defer func() { _ = admin.Close(ctx) }()
 
 	ident := pgx.Identifier{templateDB}.Sanitize()
 	// DROP DATABASE rejects datistemplate=true even with WITH (FORCE).
@@ -323,7 +323,7 @@ func (c *Cluster) ResetTestDB(ctx context.Context, templateDB, testDB string) er
 	if err != nil {
 		return err
 	}
-	defer admin.Close(ctx)
+	defer func() { _ = admin.Close(ctx) }()
 
 	var preparedCount int
 	if err := admin.QueryRow(ctx, "SELECT count(*) FROM pg_prepared_xacts").Scan(&preparedCount); err != nil {
