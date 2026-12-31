@@ -659,13 +659,11 @@ func detectStraddle(orig sched.Schedule, dml sched.Schedule, abortedTxns map[int
 		if st.IsMigration {
 			continue
 		}
-		var grp int
 		switch st.Op {
 		case sched.OpBegin:
 			openTxn[st.Session] = st.TxnGroup
-			grp = st.TxnGroup
 		case sched.OpStmt:
-			grp = st.TxnGroup
+			grp := st.TxnGroup
 			if grp == 0 {
 				grp = openTxn[st.Session]
 			}
@@ -673,10 +671,6 @@ func detectStraddle(orig sched.Schedule, dml sched.Schedule, abortedTxns map[int
 				txnStepOrder[grp] = append(txnStepOrder[grp], st.ID)
 			}
 		case sched.OpCommit, sched.OpAbort:
-			grp = st.TxnGroup
-			if grp == 0 {
-				grp = openTxn[st.Session]
-			}
 			delete(openTxn, st.Session)
 		}
 	}
