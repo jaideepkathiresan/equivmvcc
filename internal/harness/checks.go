@@ -3,7 +3,6 @@ package harness
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -256,27 +255,6 @@ func DumpLogicalState(ctx context.Context, conn *pgx.Conn, proj spec.Projection,
 		out[tbl.LogicalName] = oracle.CanonicalizeTable(colNames, colOIDs, colTypeMods, rawRows)
 	}
 	return out, nil
-}
-
-func projectionSchemas(proj spec.Projection) []string {
-	seen := make(map[string]bool)
-	var schemas []string
-	add := func(rel string) {
-		schema := "public"
-		if s, _, ok := strings.Cut(strings.TrimSpace(rel), "."); ok && s != "" {
-			schema = strings.Trim(s, `"`)
-		}
-		if !seen[schema] {
-			seen[schema] = true
-			schemas = append(schemas, schema)
-		}
-	}
-	for _, tbl := range proj.Tables {
-		add(tbl.EffectivePreRelation())
-		add(tbl.EffectivePostRelation())
-	}
-	slices.Sort(schemas)
-	return schemas
 }
 
 func quoteRelation(rel string) string {
